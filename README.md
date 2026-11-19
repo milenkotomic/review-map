@@ -3,13 +3,16 @@
 A Claude Code skill that turns a diff into a map for the reviewer: what
 changed and why, contract deltas, file footprint by role, the load-bearing
 hunks with notes, and a severity-tagged risk read. Rendered as a styled HTML
-page and opened in the browser. Everything runs locally; nothing is uploaded.
+page and opened in the browser, with a link to the pull request when there
+is one. Every map is kept in a local gallery you can search later.
+Everything runs locally; nothing is uploaded.
 
 ```
 /review-map:review-map 215            # a PR number
 /review-map:review-map feat/j2-api    # a branch, diffed against its merge base
 /review-map:review-map abc123..def456 # a commit range
 /review-map:review-map                # the current work unit (branch commits + working tree)
+/review-map:review-map --gallery      # browse every map you have made
 ```
 
 Installed as a plugin, the command is namespaced as `/review-map:review-map`.
@@ -17,7 +20,8 @@ With the symlink install below it is plain `/review-map`.
 
 Flags: `--hunks N`, `--max-lines N`, `--force` (recap a tiny diff anyway),
 `--md` (Markdown in chat instead of the page), `--artifact` (publish a
-shareable claude.ai page).
+shareable claude.ai page), `--no-save` (keep the page out of the gallery),
+`--gallery` (open the gallery).
 
 ## What you get
 
@@ -32,8 +36,26 @@ shareable claude.ai page).
 8. Review notes tagged Blocker / Should fix / Consider / FYI, blockers first
 9. Excluded: what was left out and why
 
+The page header names the repo, what was mapped and the date, and links the
+pull request when `gh` finds one: the PR you named, or the open PR for the
+branch you mapped. The link comes from GitHub, never from text in the PR.
+
 The structured parts (file list, flags, field names, routes, before/after
 code) are copied from the real diff. Only the prose is the model's.
+
+## Gallery
+
+Each map is saved to `~/.review-map/reports/` (the HTML page and its
+Markdown), and `~/.review-map/index.html` is rebuilt every time. The gallery
+shows one card per map, newest first: repo, ref, date, title, brief, blocker
+and should-fix counts, files and lines touched, and the PR link. Search with
+`/`, filter by repo, or show only maps with blockers.
+
+The pages contain source code from your diffs, so the directory is created
+private (`0700`) and lives outside synced folders like Documents or Desktop.
+Set `REVIEW_MAP_HOME` to put it elsewhere. Delete a page and run
+`render.py --gallery` (or `/review-map:review-map --gallery`) to drop it from
+the index.
 
 ## Install
 
@@ -95,7 +117,7 @@ for your own and nothing else needs to change.
 skills/review-map/
   SKILL.md                 the skill
   scripts/collect-diff.sh  gathers PR / branch / range / working-tree diffs into one bundle
-  scripts/render.py        Markdown to styled, sanitized HTML, no dependencies beyond Python 3
+  scripts/render.py        Markdown to styled, sanitized HTML, and the gallery index; Python 3 only
   scripts/vendor/          marked.js 12.0.2 and DOMPurify 3.4.17, inlined into every page
   evals/                   test cases for `claude plugin eval` and the skill-creator loop
 install.sh                 symlink install for developing the skill

@@ -10,6 +10,7 @@
 # Defaults: --worktree if nothing is given. -C defaults to the current directory.
 # --out defaults to a fresh private mktemp file under $TMPDIR, never inside the repo.
 # The output is plain text, meant to be read once, top to bottom.
+# The header carries `repo:` and, when gh finds a PR for the change, `pr-url:`.
 
 set -euo pipefail
 # The bundle can hold secrets from the diff: keep every file this script writes private.
@@ -32,7 +33,7 @@ while [[ $# -gt 0 ]]; do
     --pr) pr="$2"; mode="pr"; shift 2 ;;
     --range) range="$2"; mode="range"; shift 2 ;;
     --worktree) mode="worktree"; shift ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -58,14 +59,47 @@ default_branch() {
 
 section() { printf '\n==================== %s ====================\n' "$1"; }
 
+PR_URL_RE='^https://[A-Za-z0-9.-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$'
+
+# owner/name from the origin remote, or the top-level directory name.
+repo_name() {
+  local u
+  u="$(git remote get-url origin 2>/dev/null || true)"
+  u="${u%/}"; u="${u%.git}"
+  if [[ "$u" =~ [:/]([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$ ]]; then
+    echo "${BASH_REMATCH[1]}"
+  else
+    basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  fi
+}
+
+# The URL of the PR whose head is branch $1 (empty: the current branch), as GitHub
+# reports it. Printed only when gh finds one and it has the shape of a PR URL.
+# Never fails the bundle: no gh, no auth, or no PR just means no pr-url line.
+pr_url_for() {
+  command -v gh >/dev/null || return 0
+  local u
+  u="$(gh pr view ${1:+"$1"} --json url --jq .url 2>/dev/null)" || return 0
+  [[ "$u" =~ $PR_URL_RE ]] && echo "pr-url: $u"
+  return 0
+}
+
+current_branch() { git symbolic-ref --quiet --short HEAD 2>/dev/null || true; }
+
 {
   echo "# recap diff bundle"
   echo "mode: $mode"
   echo "generated: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  if [[ "$mode" == pr && "$pr" =~ ^https://[^/]+/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/ ]]; then
+    echo "repo: ${BASH_REMATCH[1]}"
+  else
+    echo "repo: $(repo_name)"
+  fi
 
   case "$mode" in
     pr)
       echo "pr: $pr"
+      pr_url_for "$pr"
       section "PR METADATA"
       gh pr view "$pr" --json number,title,body,state,mergedAt,baseRefName,headRefName,additions,deletions,changedFiles \
         --template '{{.number}} {{.title}}
@@ -89,6 +123,11 @@ base: {{.baseRefName}}  head: {{.headRefName}}
         echo "base: $base"
       fi
       echo "head: $head"
+      hb="$head"
+      [[ "$hb" == HEAD ]] && hb="$(current_branch)"
+      if [[ -n "$hb" ]] && git show-ref --quiet --verify -- "refs/heads/$hb"; then
+        pr_url_for "$hb"
+      fi
       section "COMMITS"
       git log --oneline --no-decorate --end-of-options "$base..$head"
       section "STAT"
@@ -111,6 +150,11 @@ base: {{.baseRefName}}  head: {{.headRefName}}
       ;;
     worktree)
       db="$(default_branch)"
+      cb="$(current_branch)"
+      if [[ -n "$cb" && "$cb" != "$db" ]]; then
+        echo "branch: $cb"
+        pr_url_for "$cb"
+      fi
       mb="$(git merge-base --end-of-options "origin/$db" HEAD 2>/dev/null || git merge-base --end-of-options "$db" HEAD 2>/dev/null || echo "")"
       if [[ -n "$mb" && "$mb" != "$(git rev-parse HEAD)" ]]; then
         echo "branch commits since merge-base with $db ($mb):"
