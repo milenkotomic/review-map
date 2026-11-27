@@ -51,7 +51,8 @@ code) are copied from the real diff. Only the prose is the model's.
 
 Each map is saved to `~/.review-map/reports/` (the HTML page and its
 Markdown), and `~/.review-map/index.html` is rebuilt every time. The gallery
-shows one card per map, newest first: repo, ref, date, title, brief, blocker
+has a rail of repos, each with a dot for its worst finding, and next to it
+the history of maps, newest first: date, repo, ref, title, brief, blocker
 and should-fix counts, files and lines touched, and the PR link. Search with
 `/`, filter by repo, or show only maps with blockers.
 

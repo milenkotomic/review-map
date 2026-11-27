@@ -303,7 +303,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/render.py <scratchpad>/<slug>.md \
 commit range, or `working tree on <branch>`. Pass `--pr` only when the bundle
 header has a `pr-url:` line; the script drops anything that is not shaped
 like a pull request URL. The PR link shows in the page header and on the
-gallery card.
+gallery entry.
 
 The script saves the page and its Markdown to
 `~/.review-map/reports/<date>-<slug>.html` (private, `0700`), rebuilds the
@@ -340,10 +340,11 @@ page contains source code before they share it outside the team.
 `--gallery`, or a request to browse past maps: run
 `python3 ${CLAUDE_SKILL_DIR}/scripts/render.py --gallery`, then `open` the
 index path it prints and tell the user how many maps it holds. No diff is
-collected. The gallery lists every saved map newest first as a card (repo,
-ref, date, title, brief, blocker and should-fix counts, footprint totals, PR
-link), with search, a per-repo filter and a "with blockers" toggle; press `/`
-to search. To drop a map, delete its files from `~/.review-map/reports/` and
+collected. The gallery has a rail of repos, each with a dot for the worst
+finding among its maps, and next to it the history of saved maps, newest
+first (date, repo, ref, title, brief, blocker and should-fix counts,
+footprint totals, PR link), with search and a "with blockers" toggle; press
+`/` to search. To drop a map, delete its files from `~/.review-map/reports/` and
 rebuild. When the user asks for one specific past map ("the map for PR 215"),
 rebuild the gallery, find the matching file in `~/.review-map/reports/` by
 name, and open that page directly.

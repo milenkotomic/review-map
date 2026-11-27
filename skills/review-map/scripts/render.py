@@ -14,7 +14,7 @@ HOME is --home, else $REVIEW_MAP_HOME, else ~/.review-map. Pages hold source
 code, so HOME is created private (0700) and stays out of synced folders.
 
 --pr takes the pull request URL; it becomes a link in the page header and on
-the gallery card. Anything that is not shaped like https://host/owner/repo/pull/N
+the gallery entry. Anything that is not shaped like https://host/owner/repo/pull/N
 is dropped with a warning.
 
 GitHub-flavored Markdown via marked.js, sanitized with DOMPurify. Both are
@@ -29,7 +29,7 @@ Consider, FYI) become badges.
 Each page also carries a <script type="application/json" id="review-map-meta">
 block (title, brief, repo, ref, PR URL, severity counts, footprint totals)
 that the gallery reads. The gallery is rendered here in Python, every value
-HTML-escaped; its only script filters the cards.
+HTML-escaped; its only script filters the list by repo, search and blockers.
 
 Styling follows the Milenko Tomic brand book (claude.ai/design project
 "Milenko Tomic - Brand Book"): Cobalt / Ink / Paper / Wire tokens, Geist for
@@ -328,7 +328,7 @@ def pr_label(url):
 
 
 def plain(text):
-    """Markdown inline text to plain text, for the gallery card."""
+    """Markdown inline text to plain text, for the gallery entry."""
     text = re.sub(r"!?\[([^\]]*)\]\((?:[^()]|\([^)]*\))*\)", r"\1", text)
     text = re.sub(r"[`*]+", "", text)
     return " ".join(text.split())
@@ -424,10 +424,10 @@ def render_report(md, repo, ref, pr_url, in_gallery):
 # ---------------------------------------------------------------- gallery
 
 GALLERY_CSS = """
-main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 64px; }
+main { max-width: 1120px; margin: 0 auto; padding: 40px 24px 64px; }
 h1 { font-size: 2.1em; font-weight: 600; line-height: 1.1; letter-spacing: -0.018em; margin: 0 0 8px; }
 .lede { color: var(--fg-muted); margin: 0 0 28px; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-bottom: 24px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-bottom: 28px; }
 #q { flex: 1 1 280px; font: 400 15px/1.4 var(--font-sans); color: var(--fg); background: var(--bg-elev);
   border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; outline: none; }
 #q:focus { border-color: var(--accent); }
@@ -435,66 +435,82 @@ h1 { font-size: 2.1em; font-weight: 600; line-height: 1.1; letter-spacing: -0.01
   display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
 .toggle input { accent-color: var(--accent); margin: 0; }
 #count { font: 500 12px/1 var(--font-mono); color: var(--fg-subtle); margin-left: auto; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
-.chip { font: 500 12px/1 var(--font-mono); color: var(--fg-muted); background: var(--bg-elev); border: 1px solid var(--border);
-  border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; }
-.chip span { color: var(--fg-subtle); margin-left: 4px; }
-.chip:hover { border-color: var(--border-strong); }
-.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-.card { position: relative; display: flex; flex-direction: column; gap: 8px; background: var(--bg-elev);
-  border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px 18px;
-  transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1); }
-.card[hidden] { display: none; }
-.card:hover { border-color: var(--border-strong); }
-.card .where { font: 500 11.5px/1.4 var(--font-mono); color: var(--fg-subtle); overflow-wrap: anywhere; }
-.card h2 { font-size: 1.08em; font-weight: 600; line-height: 1.3; margin: 0; }
-.card h2 a { color: var(--fg); background-image: none; }
-.card h2 a::after { content: ""; position: absolute; inset: 0; }
-.card:hover h2 a { color: var(--accent); }
-.card p { margin: 0; color: var(--fg-muted); font-size: 0.9em; line-height: 1.5; display: -webkit-box;
-  -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.facts { display: flex; flex-wrap: wrap; gap: 6px 0; align-items: center; margin-top: auto; padding-top: 6px; }
+.split { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 36px; align-items: start; }
+.rail { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 4px; }
+.rail button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: 500 13px/1.3 var(--font-mono);
+  color: var(--fg-muted); background: none; border: 1px solid transparent; border-radius: var(--radius-md); padding: 9px 10px; cursor: pointer; }
+.rail button:hover { background: var(--bg-alt); }
+.rail button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rail button[aria-pressed="true"] { background: var(--bg-elev); border-color: var(--border); color: var(--fg); }
+.rail .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--success); }
+.rail .dot.shouldfix { background: var(--warning); }
+.rail .dot.blocker { background: var(--error); }
+.rail .dot.none { background: none; }
+.rail .name { flex: 1; overflow-wrap: anywhere; }
+.rail .n { color: var(--fg-subtle); }
+.history { list-style: none; margin: 0; padding: 0 0 0 20px; border-left: 1px solid var(--border); }
+.map { position: relative; padding: 0 0 28px 8px; }
+.map[hidden] { display: none; }
+.map::before { content: ""; position: absolute; left: -25px; top: 6px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--bg); border: 2px solid var(--success); }
+.map.shouldfix::before { border-color: var(--warning); }
+.map.blocker::before { border-color: var(--error); }
+.map .where { font: 500 11.5px/1.4 var(--font-mono); color: var(--fg-subtle); overflow-wrap: anywhere; }
+.map h2 { font-size: 1.12em; font-weight: 600; line-height: 1.3; margin: 2px 0 4px; }
+.map h2 a { color: var(--fg); background-image: none; }
+.map h2 a:hover { color: var(--accent); }
+.map p { margin: 0 0 8px; color: var(--fg-muted); font-size: 0.94em; line-height: 1.55; max-width: 68ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 0; align-items: center; }
 .facts .badge { margin-right: 6px; vertical-align: 0; }
 .facts .lines { font: 500 11.5px/1 var(--font-mono); color: var(--fg-subtle); margin-right: 10px; }
 .facts .add { color: var(--success); }
 .facts .del { color: var(--error); }
-.facts .pr { position: relative; z-index: 1; margin-left: auto; font: 500 11.5px/1 var(--font-mono); }
+.facts .pr { font: 500 11.5px/1 var(--font-mono); }
 .empty { color: var(--fg-subtle); }
 .empty[hidden] { display: none; }
-@media (max-width: 640px) { :root { --size: 16px; } main { padding: 24px 16px 48px; } .strip { padding: 10px 16px; gap: 12px; }
-  .cards { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { :root { --size: 16px; } main { padding: 24px 16px 48px; } .strip { padding: 10px 16px; gap: 12px; }
+  .split { grid-template-columns: 1fr; gap: 20px; } .rail { position: static; flex-direction: row; flex-wrap: wrap; }
+  .rail button { width: auto; } }
 """
 
 GALLERY_JS = r"""
 const q = document.getElementById('q'), onlyBlockers = document.getElementById('blockers');
 const count = document.getElementById('count'), empty = document.getElementById('empty');
-const cards = [...document.querySelectorAll('.card')], chips = [...document.querySelectorAll('.chip')];
+const maps = [...document.querySelectorAll('.map')], rail = [...document.querySelectorAll('.rail button')];
 let repo = '';
 function apply() {
   const terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
   let shown = 0;
-  for (const card of cards) {
-    const ok = (!repo || card.dataset.repo === repo) && (!onlyBlockers.checked || card.dataset.blockers !== '0')
-      && terms.every(t => card.dataset.text.includes(t));
-    card.hidden = !ok;
+  for (const map of maps) {
+    const ok = (!repo || map.dataset.repo === repo) && (!onlyBlockers.checked || map.dataset.blockers !== '0')
+      && terms.every(t => map.dataset.text.includes(t));
+    map.hidden = !ok;
     if (ok) shown++;
   }
-  count.textContent = shown === cards.length ? cards.length + (cards.length === 1 ? ' map' : ' maps') : shown + ' of ' + cards.length;
-  empty.hidden = shown > 0 || cards.length === 0;
+  count.textContent = shown === maps.length ? maps.length + (maps.length === 1 ? ' map' : ' maps') : shown + ' of ' + maps.length;
+  empty.hidden = shown > 0 || maps.length === 0;
 }
-for (const chip of chips) chip.addEventListener('click', () => {
-  repo = chip.dataset.repo;
-  for (const c of chips) c.setAttribute('aria-pressed', String(c === chip));
+function pick(name, remember) {
+  repo = rail.some(b => b.dataset.repo === name) ? name : '';
+  for (const b of rail) b.setAttribute('aria-pressed', String(b.dataset.repo === repo));
+  // The hash keeps the chosen repo across a visit to a report and back.
+  if (remember) { try { history.replaceState(null, '', repo ? '#' + encodeURIComponent(repo) : location.pathname + location.search); } catch (e) {} }
   apply();
-});
+}
+for (const b of rail) b.addEventListener('click', () => pick(b.dataset.repo, true));
 q.addEventListener('input', apply);
 onlyBlockers.addEventListener('change', apply);
 document.addEventListener('keydown', e => {
   if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }
   else if (e.key === 'Escape' && document.activeElement === q) { q.value = ''; apply(); q.blur(); }
 });
-apply();
+function fromHash() {
+  let name = '';
+  try { name = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+  pick(name, false);
+}
+window.addEventListener('hashchange', fromHash);
+fromHash();
 """
 
 
@@ -536,7 +552,11 @@ def load_meta(path):
     }
 
 
-def gallery_card(r):
+def worst(counts):
+    return "blocker" if counts["blocker"] else "shouldfix" if counts["shouldfix"] else "clean"
+
+
+def gallery_item(r):
     c = r["counts"]
     badges = []
     if c["blocker"]:
@@ -552,9 +572,9 @@ def gallery_card(r):
     if r["pr_url"]:
         badges.append(f'<a class="pr" href="{esc(r["pr_url"])}" target="_blank" rel="noopener noreferrer">'
                       f'{esc(pr_label(r["pr_url"]))} ↗</a>')
-    where = " · ".join(esc(x) for x in (r["repo"], r["ref"], r["created"][:16].replace("T", " ")) if x)
+    where = " · ".join(esc(x) for x in (r["created"][:16].replace("T", " "), r["repo"], r["ref"]) if x)
     search = " ".join((r["title"], r["brief"], r["repo"], r["ref"], pr_label(r["pr_url"]))).lower()
-    return (f'<li class="card" data-repo="{esc(r["repo"])}" data-blockers="{c["blocker"]}" data-text="{esc(search)}">\n'
+    return (f'<li class="map {worst(c)}" data-repo="{esc(r["repo"])}" data-blockers="{c["blocker"]}" data-text="{esc(search)}">\n'
             f'  <div class="where">{where}</div>\n'
             f'  <h2><a href="reports/{esc(r["file"])}">{esc(r["title"])}</a></h2>\n'
             + (f'  <p>{esc(r["brief"])}</p>\n' if r["brief"] else "")
@@ -572,14 +592,21 @@ def build_gallery(home):
         entries.append(meta)
     entries.sort(key=lambda r: (r["created"], r["file"]), reverse=True)
 
+    # One rail entry per repo, with the worst finding among its maps as the dot.
     repos = {}
     for r in entries:
         if r["repo"]:
-            repos[r["repo"]] = repos.get(r["repo"], 0) + 1
-    chips = "".join(f'<button type="button" class="chip" data-repo="{esc(name)}" aria-pressed="false">{esc(name)}<span>{n}</span></button>'
-                    for name, n in sorted(repos.items(), key=lambda kv: (-kv[1], kv[0].lower())))
-    if chips:
-        chips = '<div class="chips"><button type="button" class="chip" data-repo="" aria-pressed="true">all</button>' + chips + "</div>"
+            n, state = repos.get(r["repo"], (0, "clean"))
+            mine = worst(r["counts"])
+            rank = ("clean", "shouldfix", "blocker")
+            repos[r["repo"]] = (n + 1, max(state, mine, key=rank.index))
+    rail = "".join(
+        f'<button type="button" data-repo="{esc(name)}" aria-pressed="false">'
+        f'<span class="dot {state}"></span><span class="name">{esc(name)}</span><span class="n">{n}</span></button>'
+        for name, (n, state) in sorted(repos.items(), key=lambda kv: (-kv[1][0], kv[0].lower())))
+    rail = ('<nav class="rail" aria-label="Repositories"><button type="button" data-repo="" aria-pressed="true">'
+            f'<span class="dot none"></span><span class="name">All repos</span><span class="n">{len(entries)}</span></button>'
+            + rail + "</nav>")
     blockers = sum(1 for r in entries if r["counts"]["blocker"])
     lede = (f"{len(entries)} map{'s' if len(entries) != 1 else ''} across {len(repos)} repo{'s' if len(repos) != 1 else ''}"
             + (f", {blockers} with blockers" if blockers else "") + ". Newest first." if entries
@@ -591,12 +618,16 @@ def build_gallery(home):
   <input type="search" id="q" placeholder="Search titles, briefs, branches, PRs   /" autocomplete="off" spellcheck="false" aria-label="Search review maps">
   <label class="toggle"><input type="checkbox" id="blockers"> with blockers</label>
   <span id="count" aria-live="polite"></span>
-  {chips}
 </div>
-<ol class="cards">
-{chr(10).join(gallery_card(r) for r in entries)}
+<div class="split">
+{rail}
+<div>
+<ol class="history">
+{chr(10).join(gallery_item(r) for r in entries)}
 </ol>
 <p class="empty" id="empty" hidden>No maps match.</p>
+</div>
+</div>
 </main>
 <footer>{esc(str(reports_dir))} // delete a page there and run render.py --gallery to drop it</footer>
 <script>{GALLERY_JS}</script>
