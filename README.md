@@ -19,6 +19,7 @@ Installed as a plugin, the command is namespaced as `/review-map:review-map`.
 With the symlink install below it is plain `/review-map`.
 
 Flags: `--hunks N`, `--max-lines N`, `--force` (recap a tiny diff anyway),
+`--spec <path or issue>` (check the change against a spec),
 `--md` (Markdown in chat instead of the page), `--artifact` (publish a
 shareable claude.ai page), `--no-save` (keep the page out of the gallery),
 `--gallery` (open the gallery).
@@ -30,11 +31,14 @@ shareable claude.ai page), `--no-save` (keep the page out of the gallery),
 3. UI impact (only when rendered UI changed)
 4. Contract changes: schema, API, config, permissions, with before/after
 5. Open questions the author raised, each checked against the code
-6. Footprint: changed files grouped by role (Contract, Logic, Wiring, Tests,
+6. Against the spec (only with `--spec`): what the spec asked for that is
+   missing, what the diff does that was not asked for, and what looks wrong
+7. Footprint: changed files grouped by role (Contract, Logic, Wiring, Tests,
    Docs, Generated) with a handwritten-versus-generated split
-7. Key changes: an index, then 3 to 8 hunks, notes first, code collapsed
-8. Review notes tagged Blocker / Should fix / Consider / FYI, blockers first
-9. Excluded: what was left out and why
+8. Key changes: an index, then 3 to 8 hunks, notes first, code collapsed
+9. Merge risk: whether a revert is enough to undo it, and how far it reaches
+10. Review notes tagged Blocker / Should fix / Consider / FYI, blockers first
+11. Excluded: what was left out and why
 
 The page header names the repo, what was mapped and the date, and links the
 pull request when `gh` finds one: the PR you named, or the open PR for the
@@ -131,7 +135,9 @@ deriving structured blocks mechanically from the diff while the model writes
 only prose, come from BuilderIO's
 [visual-recap](https://github.com/BuilderIO/skills/tree/main/skills/visual-recap)
 skill (MIT). This is an independent rewrite with no hosted dependency; no
-text was copied.
+text was copied. The merge risk lines and the separate spec check take their
+idea from the pr and code-review skills in
+[mattpocock/skills](https://github.com/mattpocock/skills) (MIT).
 
 Vendored, unmodified, with their license headers intact:
 [marked](https://github.com/markedjs/marked) (MIT) and
