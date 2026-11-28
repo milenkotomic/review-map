@@ -156,6 +156,13 @@ a:hover { background-size: 100% 1px; color: var(--accent-hi); }
 REPORT_CSS = """
 article { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; }
 
+/* ---- Shape of the change: figures from system-map, recoloured with this page's tokens ---- */
+.shape { margin: 18px 0 8px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elev); overflow-x: auto; }
+.shape svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+#out .shape svg { --sm-bg: var(--bg-elev); --sm-panel: var(--bg-alt); --sm-fg: var(--fg); --sm-muted: var(--fg-subtle);
+  --sm-line: var(--fg-subtle); --sm-border: var(--border-strong); --sm-soft: var(--bg-alt); --sm-accent: var(--accent);
+  --sm-add: var(--banner-ok-fg); --sm-mod: var(--badge-warning-fg); --sm-del: var(--badge-error-fg); --sm-leak: var(--error); }
+
 /* ---- Type ---- */
 h1 { font-size: 2.1em; font-weight: 600; line-height: 1.1; letter-spacing: -0.018em; margin: 0 0 10px; }
 h1 + p { font-size: 1.15em; line-height: 1.45; color: var(--fg-muted); margin: 0 0 8px; }
@@ -222,6 +229,7 @@ HEAD = """<!doctype html>
 """
 
 PAGE = HEAD + """<article id="out"></article>
+<template id="shapes">__SHAPES__</template>
 <footer>facts in tables and hunks come from the diff // prose is the model's reading</footer>
 <script type="application/json" id="review-map-meta">__META__</script>
 <script id="src" type="application/json">__MD__</script>
@@ -273,6 +281,21 @@ for (const strong of out.querySelectorAll('li > strong')) {
   const next = badge.nextSibling;
   if (next && next.nodeType === 3) next.textContent = next.textContent.replace(/^\s*:\s*/, '');
 }
+// Shape of the change: figures drawn by system-map, passed with --shape. They
+// are not part of the Markdown, so they skip the sanitizer; render.py checks them.
+const shapes = document.getElementById('shapes').content;
+if (shapes.childElementCount) {
+  const heads = [...out.querySelectorAll('h2')];
+  let at = heads.find(h => /shape of the change/i.test(h.textContent));
+  if (!at) {
+    at = document.createElement('h2');
+    at.textContent = 'Shape of the change';
+    const before = heads.find(h => /footprint/i.test(h.textContent));
+    if (before) before.before(at); else out.append(at);
+  }
+  at.after(shapes);
+}
+
 for (const h of out.querySelectorAll('h2')) {
   if (/review notes/i.test(h.textContent)) {
     const p = h.nextElementSibling;
@@ -391,7 +414,23 @@ def report_strip(meta, in_gallery):
     return "\n  ".join(parts)
 
 
-def render_report(md, repo, ref, pr_url, in_gallery):
+SHAPE_BAD = re.compile(r"<script|<foreignObject|<iframe|<image|<use|\son\w+\s*=|javascript:|href\s*=|url\(\s*[\"']?(?!#)", re.IGNORECASE)
+
+
+def read_shape(path):
+    """A figure from `map.py svg`. It goes into the page unsanitized, so anything
+    that could run code or reach the network is refused rather than cleaned."""
+    svg = pathlib.Path(path).read_text(encoding="utf-8")
+    svg = re.sub(r"^\s*<\?xml[^>]*\?>\s*", "", svg)
+    if not svg.startswith("<svg") or not svg.rstrip().endswith("</svg>"):
+        raise SystemExit(f"{path}: not an SVG file")
+    hit = SHAPE_BAD.search(svg)
+    if hit:
+        raise SystemExit(f"{path}: refused, it contains '{hit.group(0).strip()}'. Pass only figures written by system-map's map.py svg.")
+    return '<figure class="shape">' + svg.strip() + "</figure>"
+
+
+def render_report(md, repo, ref, pr_url, in_gallery, shapes=()):
     scripts = [
         inline_js((VENDOR / "marked.min.js").read_text(encoding="utf-8")),
         inline_js((VENDOR / "purify.min.js").read_text(encoding="utf-8")),
@@ -414,6 +453,7 @@ def render_report(md, repo, ref, pr_url, in_gallery):
         "__STRIP__": report_strip(meta, in_gallery),
         "__META__": json_for_script(meta),
         "__MD__": json_for_script(md),
+        "__SHAPES__": "".join(read_shape(p) for p in shapes),
         "__MARKED__": scripts[0],
         "__PURIFY__": scripts[1],
         "__MAIN__": scripts[2],
@@ -651,6 +691,8 @@ def main():
     ap.add_argument("--ref", default="", help="what was mapped, e.g. 'PR #215', a branch, a range")
     ap.add_argument("--pr", default="", help="pull request URL to link from the page")
     ap.add_argument("--home", default="", help="gallery directory (default $REVIEW_MAP_HOME or ~/.review-map)")
+    ap.add_argument("--shape", action="append", default=[], metavar="SVG",
+                    help="a figure from system-map's `map.py svg`, shown under 'Shape of the change'; repeatable")
     ap.add_argument("--gallery", action="store_true", help="only rebuild the gallery index")
     args = ap.parse_args()
 
@@ -669,7 +711,7 @@ def main():
     src = pathlib.Path(args.input)
     md = src.read_text(encoding="utf-8")
     if args.output:
-        page, _ = render_report(md, args.repo, args.ref, args.pr, in_gallery=False)
+        page, _ = render_report(md, args.repo, args.ref, args.pr, in_gallery=False, shapes=args.shape)
         pathlib.Path(args.output).write_text(page, encoding="utf-8")
         print(f"report: {args.output}")
         return
@@ -679,7 +721,7 @@ def main():
     reports_dir = home / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
     os.chmod(home, 0o700)
-    page, meta = render_report(md, args.repo, args.ref, args.pr, in_gallery=True)
+    page, meta = render_report(md, args.repo, args.ref, args.pr, in_gallery=True, shapes=args.shape)
     stem = f"{meta['created'][:10]}-{slugify(src.stem)}"
     dst = reports_dir / f"{stem}.html"
     dst.write_text(page, encoding="utf-8")

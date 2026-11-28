@@ -28,17 +28,20 @@ shareable claude.ai page), `--no-save` (keep the page out of the gallery),
 
 1. Title and a two-sentence brief
 2. What changed and why
-3. UI impact (only when rendered UI changed)
-4. Contract changes: schema, API, config, permissions, with before/after
-5. Open questions the author raised, each checked against the code
-6. Against the spec (only with `--spec`): what the spec asked for that is
+3. Shape of the change (only when structure changed and the
+   [system-map](https://github.com/milenkotomic/system-map) plugin is
+   installed): one to three pictures with what was added, changed and removed
+4. UI impact (only when rendered UI changed)
+5. Contract changes: schema, API, config, permissions, with before/after
+6. Open questions the author raised, each checked against the code
+7. Against the spec (only with `--spec`): what the spec asked for that is
    missing, what the diff does that was not asked for, and what looks wrong
-7. Footprint: changed files grouped by role (Contract, Logic, Wiring, Tests,
+8. Footprint: changed files grouped by role (Contract, Logic, Wiring, Tests,
    Docs, Generated) with a handwritten-versus-generated split
-8. Key changes: an index, then 3 to 8 hunks, notes first, code collapsed
-9. Merge risk: whether a revert is enough to undo it, and how far it reaches
-10. Review notes tagged Blocker / Should fix / Consider / FYI, blockers first
-11. Excluded: what was left out and why
+9. Key changes: an index, then 3 to 8 hunks, notes first, code collapsed
+10. Merge risk: whether a revert is enough to undo it, and how far it reaches
+11. Review notes tagged Blocker / Should fix / Consider / FYI, blockers first
+12. Excluded: what was left out and why
 
 The page header names the repo, what was mapped and the date, and links the
 pull request when `gh` finds one: the PR you named, or the open PR for the
