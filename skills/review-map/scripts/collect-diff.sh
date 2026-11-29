@@ -61,7 +61,8 @@ section() { printf '\n==================== %s ====================\n' "$1"; }
 
 PR_URL_RE='^https://[A-Za-z0-9.-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$'
 
-# owner/name from the origin remote, or the top-level directory name.
+# owner/name from the origin remote, or the directory name of the main
+# repository (not of a worktree, so every worktree files under one name).
 repo_name() {
   local u
   u="$(git remote get-url origin 2>/dev/null || true)"
@@ -69,7 +70,13 @@ repo_name() {
   if [[ "$u" =~ [:/]([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$ ]]; then
     echo "${BASH_REMATCH[1]}"
   else
-    basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+    local c
+    c="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+    if [[ "$(basename "$c")" == ".git" ]]; then
+      basename "$(dirname "$c")"
+    else
+      basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+    fi
   fi
 }
 
