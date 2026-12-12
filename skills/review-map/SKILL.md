@@ -229,7 +229,7 @@ reviewer; too many is no longer a summary. For each:
 <summary>diff</summary>
 
 ```diff
-<trimmed hunk, 15 to 40 lines, real text, with - and + prefixes>
+<trimmed hunk, length per Defaults, real text, with - and + prefixes>
 ```
 
 </details>
@@ -287,8 +287,8 @@ One line listing files or hunks you left out and why (mechanical, unrelated
 pre-existing work, generated). Omit if nothing was excluded.
 ```
 
-The numbers come from Defaults: title under 70 characters, brief under two
-sentences, hunk count and diff lines per hunk, and the total length counted
+The numbers come from Defaults: title under 70 characters, brief of one or
+two sentences, hunk count and diff lines per hunk, and the total length counted
 as the file is (blank lines and `<details>` wrappers included, since they are
 what the reader scrolls through). Three notes that point at six lines need a
 six-line hunk plus context, not a forty-line one.
@@ -359,9 +359,9 @@ map, or for a repo they do not want stored on disk.
 `--md`: print the Markdown in chat instead of rendering. When there is a PR
 link, put it on its own line under the brief.
 
-`--artifact`: the user wants a link to share. Load the `artifact-design`
-skill, then publish the same content as a page via the Artifact tool with the
-same structure (shape pictures inlined as their SVG under "Shape of the
+`--artifact`: the user wants a link to share. When an `artifact-design`
+skill is in this session's skill list, load it. Publish the same content as a
+page via the Artifact tool with the same structure (shape pictures inlined as their SVG under "Shape of the
 change"): the PR link in the page header when there is one,
 role-grouped footprint with a proportional +/- bar per file and generated
 rows muted, key changes with the index linking to each hunk and the code
