@@ -4,3 +4,7 @@ __pycache__/
 # eval run outputs live in a sibling workspace, never here
 *-workspace/
 recap-diff*.txt
+
+# claude plugin eval results
+evals/results/
+evals-live/results/

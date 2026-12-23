@@ -11,6 +11,6 @@
   "license": "MIT",
   "keywords": ["review", "diff", "pull-request", "code-review", "html"],
   "experimental": {
-    "evals": "skills/review-map/evals"
+    "evals": "evals-live"
   }
 }

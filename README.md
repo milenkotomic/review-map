@@ -127,10 +127,15 @@ skills/review-map/
   scripts/collect-diff.sh  gathers PR / branch / range / working-tree diffs into one bundle
   scripts/render.py        Markdown to styled, sanitized HTML, and the gallery index; Python 3 only
   scripts/vendor/          marked.js 12.0.2 and DOMPurify 3.4.17, inlined into every page
-  evals/                   test cases for `claude plugin eval` and the skill-creator loop
 install.sh                 symlink install for developing the skill
 .claude-plugin/            plugin.json
+evals-live/                one case in the `claude plugin eval` layout, run by hand
 ```
+
+The case in `evals-live/` recaps PR 215 of `milenkotomic/tv-movie-tracker` and
+needs a clone of that repository and a `gh` login, which the eval harness does
+not provide. Run its prompt by hand from inside the clone with
+`claude --plugin-dir <this repo>` and read the graders as a checklist.
 
 ## Credits
 
